@@ -169,14 +169,14 @@
     { id: "sub", name: "808-Bass (C)", art: "ton", dauer: 1.8, bau(c, d) {
       osz(c, "sine", hz(36), saett(c, 2.2, huelle(c, d, 0, 0.9, 1.6, 0.004)), 0, 1.8);
     } },
-    { id: "stab", name: "Akkord (Cm)", art: "ton", dauer: 0.6, bau(c, d) { akkord(c, d, [48, 51, 55, 60], "sawtooth", 0.25, 0.5, 0.003, 2400, 600); } },
+    { id: "stab", name: "Akkord (Cm)", art: "ton", dauer: 0.6, akkord: [48, 51, 55, 60], bau(c, d, n = [48, 51, 55, 60]) { akkord(c, d, n, "sawtooth", 0.25, 0.5, 0.003, 2400, 600); } },
     { id: "pluck", name: "Zupfen (C)", art: "ton", dauer: 0.5, bau(c, d) {
       const f = filt(c, "lowpass", 3000, 2, huelle(c, d, 0, 0.6, 0.45));
       f.frequency.exponentialRampToValueAtTime(300, 0.3);
       osz(c, "triangle", hz(60), f, 0, 0.5);
       osz(c, "sawtooth", hz(60), f, 0, 0.5);
     } },
-    { id: "pad", name: "Fläche (Cm)", art: "ton", dauer: 2.4, bau(c, d) { akkord(c, d, [48, 51, 55, 58], "sawtooth", 0.14, 1.7, 0.6, 1500); } },
+    { id: "pad", name: "Fläche (Cm)", art: "ton", dauer: 2.4, akkord: [48, 51, 55, 58], bau(c, d, n = [48, 51, 55, 58]) { akkord(c, d, n, "sawtooth", 0.14, 1.7, 0.6, 1500); } },
     { id: "lead", name: "Lead (C)", art: "ton", dauer: 0.9, bau(c, d) {
       const o = osz(c, "square", hz(60), filt(c, "lowpass", 2500, 1, huelle(c, d, 0, 0.35, 0.8, 0.01)), 0, 0.9);
       const lfo = osz(c, "sine", 5.5, c.createGain(), 0, 0.9);
@@ -344,15 +344,15 @@
         osz(c, "sine", hz(m), lg, 0, 1.1);
       });
     } },
-    { id: "epiano", name: "E-Piano (Cmaj7)", art: "ton", dauer: 1.6, bau(c, d) {
-      [48, 52, 55, 59].forEach((m, k) => {
+    { id: "epiano", name: "E-Piano (Cmaj7)", art: "ton", dauer: 1.6, akkord: [48, 52, 55, 59], bau(c, d, n = [48, 52, 55, 59]) {
+      n.forEach((m, k) => {
         const t = k * 0.012;
         osz(c, "sine", hz(m), huelle(c, d, t, 0.2, 1.4, 0.005), t, 1.5);
         osz(c, "triangle", hz(m + 12), huelle(c, d, t, 0.05, 0.4, 0.003), t, 0.5);
       });
     } },
-    { id: "streicher", name: "Streicher (Cm)", art: "ton", dauer: 2.4, bau(c, d) { akkord(c, d, [48, 51, 55, 60], "sawtooth", 0.12, 1.8, 0.45, 2000); } },
-    { id: "blaeser", name: "Bläser (C)", art: "ton", dauer: 0.65, bau(c, d) { akkord(c, d, [48, 52, 55, 60], "sawtooth", 0.18, 0.55, 0.03, 800, 2200); } },
+    { id: "streicher", name: "Streicher (Cm)", art: "ton", dauer: 2.4, akkord: [48, 51, 55, 60], bau(c, d, n = [48, 51, 55, 60]) { akkord(c, d, n, "sawtooth", 0.12, 1.8, 0.45, 2000); } },
+    { id: "blaeser", name: "Bläser (C)", art: "ton", dauer: 0.65, akkord: [48, 52, 55, 60], bau(c, d, n = [48, 52, 55, 60]) { akkord(c, d, n, "sawtooth", 0.18, 0.55, 0.03, 800, 2200); } },
     { id: "marimba", name: "Marimba (C)", art: "ton", dauer: 0.6, bau(c, d) {
       osz(c, "sine", hz(60), huelle(c, d, 0, 0.7, 0.5, 0.002), 0, 0.6);
       osz(c, "sine", hz(60) * 4, huelle(c, d, 0, 0.2, 0.08, 0.001), 0, 0.1);
@@ -390,6 +390,77 @@
     } }
   ];
   const KIT = ["kick", "kick808", "snare", "clap", "hatC", "hatO", "rim", "shaker", "tomL", "tomH", "cowbell", "crash", "bass", "stab", "pluck", "zap"];
+  // Sound-Pakete (70 Hip-Hop, 70 Hard Techno) aus sampler-pakete.js – werden erst bei Bedarf gebaut
+  if (typeof window.padWerkPakete === "function") {
+    try { EINGEBAUT.push(...window.padWerkPakete({ osz, huelle, rauschen, filt, saett, lfo, hz, akkord, metall })); } catch (e) { /* ohne Pakete weiter */ }
+  }
+
+  // Akkord wählen: Jeder Ton-Sound lässt sich auf einen anderen Ton oder Akkord umstellen, z. B. A7.
+  // - Akkord-Sounds (mit Feld "akkord") werden mit den neuen Noten neu gebaut.
+  // - Ein-Ton-Sounds (Bass, Lead, Glocke …) werden aus verschobenen Kopien zum Akkord gemischt.
+  // part.akkord = "" (wie im Original) oder "Grundton/Art", z. B. "9/7" = A7, "9/e" = nur der Ton A.
+  const AKKORD_ARTEN = [
+    ["e", "Einzelton", [0]], ["", "Dur", [0, 4, 7, 12]], ["m", "Moll", [0, 3, 7, 12]], ["7", "7", [0, 4, 7, 10]], ["maj7", "maj7", [0, 4, 7, 11]],
+    ["m7", "m7", [0, 3, 7, 10]], ["6", "6", [0, 4, 7, 9]], ["m6", "m6", [0, 3, 7, 9]], ["sus2", "sus2", [0, 2, 7, 12]],
+    ["sus4", "sus4", [0, 5, 7, 12]], ["dim7", "dim7 (vermindert)", [0, 3, 6, 9]], ["+", "+ (übermäßig)", [0, 4, 8, 12]],
+    ["9", "9", [0, 4, 7, 10, 14]], ["maj9", "maj9", [0, 4, 7, 11, 14]], ["m9", "m9", [0, 3, 7, 10, 14]], ["add9", "add9", [0, 4, 7, 14]],
+    ["5", "5 (Powerchord)", [0, 7, 12]]
+  ];
+  const AKKORD_MUSTER = /^(1[01]|[0-9])\/(e|m|7|maj7|m7|6|m6|sus2|sus4|dim7|\+|9|maj9|m9|add9|5)?$/;
+  const istAkkordSound = (id) => { const s = EINGEBAUT.find((x) => x.id === id); return !!(s && (s.akkord || s.art === "ton")); };
+  function akkordTeile(wahl) {
+    const [ton, art] = wahl.split("/");
+    return { ton: Number(ton), art: AKKORD_ARTEN.find((a) => a[0] === art) };
+  }
+  const akkordName = (wahl) => { const { ton, art } = akkordTeile(wahl); return NOTEN[ton] + (art[0] === "e" ? "" : art[0]); };
+  const originalAkkord = (s) => { const m = s.name.match(/\(([^)]+)\)\s*$/); return m ? m[1] : s.name.split(" ").pop(); };
+  // Grundton und Art des Originals, z. B. "Cmaj7" -> { ton: 0, art: "maj7" }; Ein-Ton-Sounds -> Art "e"
+  function originalTeile(s) {
+    const m = originalAkkord(s).match(/^([A-H]#?)(.*)$/);
+    const ton = m ? Math.max(0, NOTEN.indexOf(m[1])) : 0;
+    let art = m ? m[2] : "";
+    if (!s.akkord) art = "e";
+    else if (!AKKORD_ARTEN.some((a) => a[0] === art)) art = "";
+    return { ton, art };
+  }
+  // Puffer-Name eines Parts: mit eigenem Akkord "stab@9/7", sonst einfach die Sample-Id
+  const pufferId = (part) => (part.akkord && istAkkordSound(part.sample) ? part.sample + "@" + part.akkord : part.sample);
+  const partName = (part) => sampleName(part.sample) + (pufferId(part) !== part.sample ? " → " + akkordName(part.akkord) : "");
+  // Sound mit anderem Akkord bauen (gleiche Lage wie das Original)
+  function akkordPufferBauen(id) {
+    const [basis, wahl] = id.split("@");
+    const s = EINGEBAUT.find((x) => x.id === basis);
+    if (!s || !istAkkordSound(basis) || !AKKORD_MUSTER.test(wahl || "")) return Promise.reject(new Error("kein Akkord-Sound"));
+    if (!s.akkord) {
+      if (puffer.has(id)) return Promise.resolve();
+      return soundBauen(s).then(() => { if (!puffer.has(id)) puffer.set(id, akkordAusEinzelton(s, wahl)); });
+    }
+    const { ton, art } = akkordTeile(wahl);
+    const grund = Math.floor(Math.min(...s.akkord) / 12) * 12 + ton;
+    const noten = art[2].map((x) => grund + x);
+    return soundBauen({ id, dauer: s.dauer, bau: (c, d) => s.bau(c, d, noten) });
+  }
+  // Ein-Ton-Sound -> Akkord: jede Note ist eine tonhöhenverschobene Kopie. Höhere Noten werden vorher
+  // gedehnt (Tonhöhe bleibt), damit nach dem Verschieben alle Noten gleich lang klingen.
+  function akkordAusEinzelton(s, wahl) {
+    const quelle = puffer.get(s.id);
+    const { ton, art } = akkordTeile(wahl);
+    const m = originalAkkord(s).match(/^([A-H]#?)/);
+    const original = m ? Math.max(0, NOTEN.indexOf(m[1])) : 0;
+    const basis = ((ton - original + 18) % 12) - 6; // höchstens 6 Halbtöne nach unten oder 5 nach oben
+    const spuren = art[2].map((iv) => {
+      const r = Math.pow(2, (basis + iv) / 12);
+      const q = r > 1.001 ? dehnenVocoder(quelle, r).getChannelData(0) : quelle.getChannelData(0);
+      const len = Math.floor(q.length / r);
+      const d = new Float32Array(len);
+      for (let i = 0; i < len; i++) { const pos = i * r, j = Math.floor(pos), f = pos - j; d[i] = (q[j] || 0) * (1 - f) + (q[j + 1] || 0) * f; }
+      return d;
+    });
+    const buf = ctx.createBuffer(1, Math.max(...spuren.map((x) => x.length)), quelle.sampleRate);
+    const d = buf.getChannelData(0);
+    spuren.forEach((x) => { for (let i = 0; i < x.length; i++) d[i] += x[i]; });
+    return normalisieren(buf);
+  }
 
   // Bei diesen Effekten macht „nur Effekt“ Sinn (Effekt-Anteil über 50 % = Original leiser).
   // Bei Echo, Hall und „aus“ bleibt das Original immer voll da, sonst wäre der Sound weg.
@@ -398,11 +469,189 @@
   const FX_ARTEN = ["aus", "delay", "hall", "verzerrer", "bitcrush", "pingpong", "bandecho", "chorus", "flanger", "phaser",
     "tremolo", "autowah", "ringmod", "raum", "kathedrale"];
 
+  // ------------------------------------------------ Hip-Hop- und Hard-Techno-Effekte (je 15)
+  // W = Werkzeugkasten (siehe weitereFx): ein/aus, m = Stärke 0..1, schlag = Takt-Abstand in s, bpm
+  const sat = (k) => (x) => Math.tanh(k * x) / Math.tanh(k);
+  const quant = (stufen, vor = 1) => (x) => Math.sign(x) * Math.min(1, Math.ceil(Math.abs(Math.tanh(vor * x)) * stufen / 2) / (stufen / 2));
+  const PAKET_FX = [
+    // --- Hip-Hop
+    { id: "hh-vinyl", gruppe: "hiphop", name: "Vinyl-Lo-Fi", ersetzt: true, bau(W) {
+      const d = W.delay(0.012); W.lfo(0.55, 0.0008 + W.m * 0.0015, d.delayTime);
+      W.kette(W.filter("highpass", 250, 0.7), W.filter("lowpass", 3800 - W.m * 1800, 0.7), d, W.shaper(sat(1.5)), W.gain(1.3)); } },
+    { id: "hh-kassette", gruppe: "hiphop", name: "Kassette (leiernd)", ersetzt: true, bau(W) {
+      const d = W.delay(0.015); W.lfo(0.4, 0.001 + W.m * 0.002, d.delayTime); W.lfo(6, 0.0002 + W.m * 0.0003, d.delayTime);
+      W.kette(d, W.filter("lowpass", 6500, 0.7), W.shaper(sat(1.4))); } },
+    { id: "hh-retro12", gruppe: "hiphop", name: "Retro-Sampler (12 Bit)", ersetzt: true, bau(W) {
+      W.kette(W.filter("lowpass", 11000 - W.m * 6000, 0.7), W.shaper(quant(Math.round(64 - W.m * 48), 1.5)), W.gain(0.9)); } },
+    { id: "hh-band", gruppe: "hiphop", name: "Band-Sättigung (warm)", ersetzt: true, bau(W) {
+      W.kette(W.shaper(sat(1 + W.m * 4)), W.filter("lowshelf", 100, 0.7, 3), W.filter("highshelf", 9000, 0.7, -4)); } },
+    { id: "hh-dub", gruppe: "hiphop", name: "Dub-Echo", takt: true, bau(W) {
+      const d = W.delay(Math.min(1.9, W.schlag * 2)), fb = W.gain(0.5 + W.m * 0.4);
+      const bp = W.filter("bandpass", 1200, 0.8), hp = W.filter("highpass", 300, 0.7);
+      W.ein.connect(d); d.connect(bp); bp.connect(hp); hp.connect(fb); fb.connect(d); hp.connect(W.aus); } },
+    { id: "hh-slap", gruppe: "hiphop", name: "Slapback (kurzes Echo)", bau(W) {
+      W.kette(W.delay(0.09 + W.m * 0.05), W.filter("lowpass", 5000, 0.7), W.gain(0.8)); } },
+    { id: "hh-triole", gruppe: "hiphop", name: "Triolen-Echo", bau(W) {
+      const d = W.delay(Math.min(1.9, 60 / W.bpm / 3)), fb = W.gain(0.3 + W.m * 0.5), lp = W.filter("lowpass", 4000, 0.7);
+      W.ein.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d); lp.connect(W.aus); } },
+    { id: "hh-platte", gruppe: "hiphop", name: "Platten-Hall (hell)", bau(W) {
+      W.kette(W.filter("highpass", 250, 0.7), W.conv(W.impuls(1.2 + W.m * 1.5, 3, 0))); } },
+    { id: "hh-keller", gruppe: "hiphop", name: "Jazz-Keller (klein, dunkel)", bau(W) {
+      W.kette(W.conv(W.impuls(0.5 + W.m * 0.5, 2, 6)), W.filter("lowpass", 2500, 0.7)); } },
+    { id: "hh-radio", gruppe: "hiphop", name: "Radio (verzerrt)", ersetzt: true, bau(W) {
+      W.kette(W.filter("bandpass", 1500, 1.5), W.gain(2), W.shaper(sat(3 + W.m * 8)), W.gain(0.8)); } },
+    { id: "hh-chop", gruppe: "hiphop", name: "Chopper (im Takt)", takt: true, ersetzt: true, bau(W) {
+      const g = W.gain(1 - W.m * 0.5); W.lfoTakt(1 / W.schlag, W.m * 0.5, g.gain, "sawtooth", 0.5); W.kette(g); } },
+    { id: "hh-leier", gruppe: "hiphop", name: "Leier (Tonhöhe schwankt)", ersetzt: true, bau(W) {
+      const d = W.delay(0.03); W.lfo(1 + W.m * 3, 0.004 * (0.3 + W.m), d.delayTime); W.kette(d); } },
+    { id: "hh-presse", gruppe: "hiphop", name: "Boom-Bap-Presse (Kompressor)", ersetzt: true, bau(W) {
+      const k = W.neu(W.c.createDynamicsCompressor());
+      k.threshold.value = -24 - W.m * 16; k.ratio.value = 8 + W.m * 12;
+      if (k.attack) k.attack.value = 0.003; if (k.release) k.release.value = 0.15;
+      W.kette(k, W.gain(2 + W.m * 2), W.shaper(sat(1.2))); } },
+    { id: "hh-breite", gruppe: "hiphop", name: "Stereo-Breite", ersetzt: true, bau(W) {
+      const pl = W.pan(-0.9), pr = W.pan(0.9), d = W.delay(0.012 + W.m * 0.015);
+      W.ein.connect(pl); pl.connect(W.aus); W.ein.connect(d); d.connect(pr); pr.connect(W.aus); } },
+    { id: "hh-rueckhall", gruppe: "hiphop", name: "Rückwärts-Hall (schwillt an)", bau(W) {
+      const imp = W.impuls(0.8 + W.m * 1.5, 2, 0);
+      for (let k = 0; k < imp.numberOfChannels; k++) imp.getChannelData(k).reverse();
+      W.kette(W.conv(imp), W.gain(0.8)); } },
+    // --- Hard Techno
+    { id: "ht-rumble", gruppe: "techno", name: "Rumble (Bass-Grollen)", bau(W) {
+      W.kette(W.conv(W.impuls(1.5 + W.m * 2, 1.5, 0)), W.filter("lowpass", 180, 1), W.gain(2), W.shaper(sat(4)), W.filter("highpass", 30, 0.7), W.gain(1.4)); } },
+    { id: "ht-zerre", gruppe: "techno", name: "Hart-Verzerrer", ersetzt: true, bau(W) {
+      W.kette(W.filter("highpass", 40, 0.7), W.shaper(sat(8 + W.m * 40)), W.filter("lowpass", 7000, 0.7), W.gain(0.6)); } },
+    { id: "ht-clipper", gruppe: "techno", name: "Hard-Clipper", ersetzt: true, bau(W) {
+      W.kette(W.gain(1 + W.m * 6), W.shaper((x) => x), W.gain(0.75)); } },
+    { id: "ht-industrie", gruppe: "techno", name: "Industrie-Hall (metallisch)", bau(W) {
+      const imp = W.impuls(1 + W.m * 2, 2, 0), abst = Math.round(W.c.sampleRate * 0.0037);
+      for (let k = 0; k < imp.numberOfChannels; k++) { const dd = imp.getChannelData(k); for (let i = 0; i < dd.length; i += abst) dd[i] += 0.8 * (1 - i / dd.length); }
+      W.kette(W.conv(imp), W.filter("highpass", 200, 0.7), W.gain(0.7)); } },
+    { id: "ht-echo", gruppe: "techno", name: "Techno-Echo (angezerrt)", takt: true, bau(W) {
+      const d = W.delay(Math.min(1.9, W.schlag)), fb = W.gain(0.4 + W.m * 0.45), ws = W.shaper(sat(2)), hp = W.filter("highpass", 250, 0.7);
+      W.ein.connect(d); d.connect(hp); hp.connect(ws); ws.connect(fb); fb.connect(d); hp.connect(W.aus); } },
+    { id: "ht-gate", gruppe: "techno", name: "Trance-Gate (1/16)", ersetzt: true, bau(W) {
+      const g = W.gain(1 - W.m * 0.5); W.lfoTakt(W.bpm / 15, W.m * 0.5, g.gain, "square"); W.kette(g); } },
+    { id: "ht-pumpen", gruppe: "techno", name: "Pumpen (Sidechain)", ersetzt: true, bau(W) {
+      // auf jedem Schlag (Viertel) wird es kurz leise und kommt dann wieder hoch – genau auf der Bassdrum
+      const g = W.gain(1), tief = 0.15 + W.m * 0.8;
+      W.huelleTakt(60 / W.bpm, (x) => -tief * Math.pow(1 - Math.min(1, x / 0.7), 2), g.gain);
+      W.kette(g); } },
+    { id: "ht-acid", gruppe: "techno", name: "Acid-Resonanz (wandert)", ersetzt: true, bau(W) {
+      const lp = W.filter("lowpass", 900, 10 + W.m * 8); W.lfoTakt(W.bpm / 240, 700, lp.frequency, "sine");
+      W.kette(lp, W.shaper(sat(2)), W.gain(0.8)); } },
+    { id: "ht-schredder", gruppe: "techno", name: "Schredder", ersetzt: true, bau(W) {
+      W.kette(W.shaper(quant(Math.round(16 - W.m * 12), 4)), W.filter("highpass", 200, 0.7), W.gain(0.6)); } },
+    { id: "ht-kamm", gruppe: "techno", name: "Metall-Kamm", ersetzt: true, bau(W) {
+      const d = W.delay(0.004 - W.m * 0.0025), fb = W.gain(Math.min(0.93, 0.8 + W.m * 0.12)), nach = W.gain(0.4);
+      W.ein.connect(d); d.connect(fb); fb.connect(d); d.connect(nach); nach.connect(W.aus); } },
+    { id: "ht-tunnel", gruppe: "techno", name: "Tunnel-Hall (lang, dunkel)", bau(W) {
+      W.kette(W.delay(0.08), W.conv(W.impuls(3 + W.m * 3, 2, 0)), W.filter("lowpass", 1200, 0.7), W.gain(1.3)); } },
+    { id: "ht-halle", gruppe: "techno", name: "Lagerhalle", bau(W) {
+      W.kette(W.conv(W.impuls(2 + W.m * 2.5, 1.8, 14)), W.filter("highpass", 120, 0.7), W.filter("lowpass", 6000, 0.7)); } },
+    { id: "ht-laser", gruppe: "techno", name: "Laser-Flanger", ersetzt: true, bau(W) {
+      const d = W.delay(0.003), fb = W.gain(Math.min(0.94, 0.85 + W.m * 0.09)); W.lfo(2 + W.m * 4, 0.0025, d.delayTime);
+      W.ein.connect(d); d.connect(fb); fb.connect(d); d.connect(W.aus); } },
+    { id: "ht-stotter", gruppe: "techno", name: "Stotter-Echo (1/32)", bau(W) {
+      const d = W.delay(60 / W.bpm / 8), fb = W.gain(0.6 + W.m * 0.3);
+      W.ein.connect(d); d.connect(fb); fb.connect(d); d.connect(W.aus); } },
+    { id: "ht-alarm", gruppe: "techno", name: "Sirenen-Ringmod", ersetzt: true, bau(W) {
+      const g = W.gain(0), traeger = W.lfo(400, 1, g.gain); W.lfo(0.5 + W.m * 2, 300, traeger.frequency); W.kette(g); } }
+  ];
+  const PAKET_FX_MAP = new Map(PAKET_FX.map((x) => [x.id, x]));
+  PAKET_FX.forEach((x) => { FX_ARTEN.push(x.id); if (x.ersetzt) ERSETZT_ORIGINAL.add(x.id); });
+  const taktFx = (art) => ["delay", "pingpong", "bandecho", "tremolo", "autowah"].includes(art) || !!(PAKET_FX_MAP.get(art) || {}).takt;
+
+  // ------------------------------------------------ Hip-Hop- und Hard-Techno-Filter (je 15)
+  // F = Werkzeugkasten (siehe filterKette); jeder Filter gibt sein letztes Glied zurück
+  const formanten = { u: [300, 870, 2240], o: [450, 800, 2830], a: [800, 1150, 2900], e: [530, 1840, 2480], i: [270, 2290, 3010] };
+  const PAKET_FILTER = [
+    // --- Hip-Hop
+    { id: "hh-lofi", gruppe: "hiphop", name: "Lo-Fi (Band)", bau: (F) => F.kette([F.bq("highpass", 250, 0.7), F.bq("lowpass", 2000 + F.part.cutoff * 4000, 0.8 + F.part.reso * 3), F.aus(1.4)]) },
+    { id: "hh-808", gruppe: "hiphop", name: "808-Wärme", bau: (F) => F.kette([F.bq("lowshelf", 90, 0.7, 4 + F.part.reso * 10), F.bq("lowpass", 5000, 0.7)]) },
+    { id: "hh-punch", gruppe: "hiphop", name: "Boom-Bap-Punch", bau: (F) => F.kette([F.bq("peaking", 100, 1.2, 4 + F.part.reso * 6), F.bq("peaking", 2500, 1.5, 3 + F.part.reso * 6)]) },
+    { id: "hh-nebenan", gruppe: "hiphop", name: "Party nebenan (durch die Wand)", bau: (F) => { const fr = 350 + F.part.cutoff * 300; return F.kette([F.bq("lowpass", fr, 0.7 + F.part.reso * 2), F.bq("lowpass", fr, 0.7), F.aus(1.8)]); } },
+    { id: "hh-radio", gruppe: "hiphop", name: "Altes Radio", bau: (F) => F.kette([F.bq("highpass", 300, 0.7), F.bq("bandpass", Math.max(700, Math.min(2500, F.fq)), 1.2), F.aus(2.2)]) },
+    { id: "hh-megafon", gruppe: "hiphop", name: "Megafon", bau: (F) => F.kette([F.bq("highpass", 600, 0.7), F.bq("lowpass", 2600, 0.7), F.bq("peaking", 1500, 1.2, 8 + F.part.reso * 8)]) },
+    { id: "hh-glanz", gruppe: "hiphop", name: "Glanz (Luft oben)", bau: (F) => F.kette([F.bq("highshelf", 9000, 0.7, 4 + F.part.reso * 10)]) },
+    { id: "hh-wasser", gruppe: "hiphop", name: "Unterwasser", bau: (F) => F.kette([F.bq("lowpass", 500, 4 + F.part.reso * 8), F.aus(1.2)]) },
+    { id: "hh-nasal", gruppe: "hiphop", name: "Nasal", bau: (F) => F.kette([F.bq("peaking", 1100, 4, 10 + F.part.reso * 6)]) },
+    { id: "hh-scoop", gruppe: "hiphop", name: "Mitten raus (Scoop)", bau: (F) => F.kette([F.bq("lowshelf", 200, 0.7, 5), F.bq("peaking", 900, 0.6, -10 - F.part.reso * 6), F.bq("highshelf", 5000, 0.7, 5)]) },
+    { id: "hh-wahzu", gruppe: "hiphop", name: "Wah (geht zu)", bau: (F) => {
+      const q = 2 + F.part.reso * 6, start = Math.min(12000, Math.max(800, F.fq)), b = F.bq("bandpass", start, q);
+      b.frequency.setValueAtTime(start, F.zeit); b.frequency.exponentialRampToValueAtTime(Math.max(200, start * 0.12), F.ende);
+      return F.kette([b, F.aus(1.2 * Math.sqrt(q) + 0.6)]); } },
+    { id: "hh-talkbox", gruppe: "hiphop", name: "Talkbox „U → A“", bau: (F) => F.formant("u", "a") },
+    { id: "hh-vokal-o", gruppe: "hiphop", name: "Vokal „O“", bau: (F) => F.formant("o") },
+    { id: "hh-vokal-e", gruppe: "hiphop", name: "Vokal „E“", bau: (F) => F.formant("e") },
+    { id: "hh-vokal-i", gruppe: "hiphop", name: "Vokal „I“", bau: (F) => F.formant("i") },
+    // --- Hard Techno
+    { id: "ht-acid", gruppe: "techno", name: "Acid (Hüllkurve)", bau: (F) => {
+      const lp = F.bq("lowpass", 1000, 6 + F.part.reso * 14), basis = Math.max(150, F.fq * 0.5);
+      lp.frequency.setValueAtTime(Math.min(16000, Math.max(600, F.fq) * 4), F.zeit);
+      lp.frequency.exponentialRampToValueAtTime(basis, F.zeit + Math.max(0.04, Math.min(F.len, 0.25)));
+      return F.kette([lp]); } },
+    { id: "ht-acid-auf", gruppe: "techno", name: "Acid (geht auf)", bau: (F) => {
+      const lp = F.bq("lowpass", 150, 6 + F.part.reso * 14);
+      lp.frequency.setValueAtTime(150, F.zeit); lp.frequency.exponentialRampToValueAtTime(Math.min(16000, Math.max(800, F.fq * 2)), F.ende);
+      return F.kette([lp]); } },
+    { id: "ht-bassraus", gruppe: "techno", name: "Bass raus (Hochpass steil)", bau: (F) => { const fr = 150 + F.part.cutoff * 250; return F.kette([F.bq("highpass", fr, 0.7), F.bq("highpass", fr, 0.7), F.aus(1.3)]); } },
+    { id: "ht-sub", gruppe: "techno", name: "Sub-Boost", bau: (F) => F.kette([F.bq("highpass", 25, 0.7), F.bq("lowshelf", 60, 0.7, 6 + F.part.reso * 10)]) },
+    { id: "ht-klick", gruppe: "techno", name: "Kick-Klick", bau: (F) => F.kette([F.bq("peaking", 60, 1, 3 + F.part.reso * 4), F.bq("peaking", 3500, 1.5, 6 + F.part.reso * 8)]) },
+    { id: "ht-metall", gruppe: "techno", name: "Metall-Resonanz", bau: (F) => {
+      const g = Math.max(200, Math.min(3000, F.fq));
+      return F.kette([1, 2.76, 5.4].map((x) => F.bq("peaking", g * x, 15, 10 + F.part.reso * 8)).concat([F.aus(0.6)])); } },
+    { id: "ht-kreischen", gruppe: "techno", name: "Kreischen", bau: (F) => F.kette([F.bq("highpass", 400, 0.7), F.bq("peaking", 2500, 3, 12 + F.part.reso * 6), F.aus(0.7)]) },
+    { id: "ht-dunkel", gruppe: "techno", name: "Dunkel (Keller-Club)", bau: (F) => { const fr = 300 + F.part.cutoff * 900; return F.kette([F.bq("lowpass", fr, 0.7), F.bq("lowpass", fr, 0.7), F.bq("lowshelf", 120, 0.7, 4), F.aus(1.3)]); } },
+    { id: "ht-zischen", gruppe: "techno", name: "Zischen (nur Höhen)", bau: (F) => F.kette([F.bq("highpass", 5000, 0.7), F.bq("highpass", 5000, 0.7), F.bq("highshelf", 8000, 0.7, 6), F.aus(2)]) },
+    { id: "ht-riser", gruppe: "techno", name: "Riser (Hochpass geht auf)", bau: (F) => {
+      const hp = F.bq("highpass", 30, 0.7 + F.part.reso * 6);
+      hp.frequency.setValueAtTime(30, F.zeit); hp.frequency.exponentialRampToValueAtTime(Math.min(6000, Math.max(800, F.fq)), F.ende);
+      return F.kette([hp]); } },
+    { id: "ht-stotter", gruppe: "techno", name: "Filter-Stotter (1/16)", bau: (F) => {
+      const basis = Math.max(300, F.fq), lp = F.bq("lowpass", basis * 0.55, 1 + F.part.reso * 8);
+      F.lfo(F.bpm / 15, basis * 0.45, lp.frequency, "square");
+      return F.kette([lp]); } },
+    { id: "ht-wobble", gruppe: "techno", name: "Wobble (1/8)", bau: (F) => {
+      const mitte = Math.max(400, F.fq) * 0.5, lp = F.bq("lowpass", mitte, 2 + F.part.reso * 10);
+      F.lfo(F.bpm / 30, mitte * 0.8, lp.frequency, "sine");
+      return F.kette([lp]); } },
+    { id: "ht-kamm", gruppe: "techno", name: "Kammfilter (Ton-Resonanz)", bau: (F) => {
+      const c = F.c, d = c.createDelay(0.05), fb = c.createGain(), summe = c.createGain();
+      d.delayTime.value = 1 / Math.max(80, Math.min(4000, F.fq)); fb.gain.value = 0.6 + F.part.reso * 0.35; summe.gain.value = 0.6;
+      F.quelle.connect(summe); F.quelle.connect(d); d.connect(fb); fb.connect(d); d.connect(summe);
+      return summe; } },
+    { id: "ht-kerbe", gruppe: "techno", name: "Kerben-Sweep", bau: (F) => {
+      const n = F.bq("notch", 200, 1 + F.part.reso * 6);
+      n.frequency.setValueAtTime(200, F.zeit); n.frequency.exponentialRampToValueAtTime(8000, F.ende);
+      return F.kette([n]); } },
+    { id: "ht-doppel", gruppe: "techno", name: "Doppel-Band", bau: (F) => {
+      const c = F.c, g = Math.max(150, Math.min(4000, F.fq)), q = 2 + F.part.reso * 6, summe = c.createGain();
+      summe.gain.value = 1.2 * Math.sqrt(q);
+      [g, g * 3].forEach((fr) => { const b = F.bq("bandpass", fr, q); F.quelle.connect(b); b.connect(summe); });
+      return summe; } }
+  ];
+  const PAKET_FILTER_MAP = new Map(PAKET_FILTER.map((x) => [x.id, x]));
+  PAKET_FILTER.forEach((x) => FILTER_ARTEN.push(x.id));
+
   // ===================================================================== Patterns
+  const FX_ZEITEN = ["1/16", "1/8T", "1/8", "3/16", "1/4"];
+  const PAD_FX_PLAETZE = 3;
+  function neuerPadFx() { return { art: "aus", menge: 0.5, mix: 0.5, zeit: "1/8" }; }
+  function normPadFx(x) {
+    const d = neuerPadFx();
+    if (!x || typeof x !== "object") return d;
+    const zahl = (v, std) => (Number.isFinite(Number(v)) ? Math.max(0, Math.min(1, Number(v))) : std);
+    return { art: FX_ARTEN.includes(x.art) ? x.art : "aus", menge: zahl(x.menge, 0.5), mix: zahl(x.mix, 0.5), zeit: FX_ZEITEN.includes(x.zeit) ? x.zeit : "1/8" };
+  }
   function neuerPart(i) {
     return {
       sample: KIT[i], level: 0.8, pan: 0, pitch: 0, start: 0, decay: 1, reverse: false,
       filter: "aus", cutoff: 0.7, reso: 0.15, send: 0, mute: false,
+      // Filter-Plätze 2 und 3 (laufen hintereinander nach Filter 1)
+      filter2: "aus", cutoff2: 0.5, reso2: 0.15, filter3: "aus", cutoff3: 0.5, reso3: 0.15,
+      // eigene Effekte nur für dieses Pad (3 Plätze, hintereinander)
+      padFx: [neuerPadFx(), neuerPadFx(), neuerPadFx()],
       gruppe: i === 4 || i === 5 ? "A" : "", steps: ".".repeat(MAX_STEPS), toene: ""
     };
   }
@@ -472,9 +721,13 @@
       start: zahl(p.start, 0, 0.95, 0), decay: zahl(p.decay, 0, 2, 1), reverse: p.reverse === true,
       filter: FILTER_ARTEN.includes(p.filter) ? p.filter : "aus",
       cutoff: zahl(p.cutoff, 0, 1, 0.7), reso: zahl(p.reso, 0, 1, 0.15), send: zahl(p.send, 0, 1, 0),
+      filter2: FILTER_ARTEN.includes(p.filter2) ? p.filter2 : "aus", cutoff2: zahl(p.cutoff2, 0, 1, 0.5), reso2: zahl(p.reso2, 0, 1, 0.15),
+      filter3: FILTER_ARTEN.includes(p.filter3) ? p.filter3 : "aus", cutoff3: zahl(p.cutoff3, 0, 1, 0.5), reso3: zahl(p.reso3, 0, 1, 0.15),
+      padFx: Array.from({ length: PAD_FX_PLAETZE }, (_, k) => normPadFx(Array.isArray(p.padFx) ? p.padFx[k] : null)),
       mute: p.mute === true, gruppe: ["", "A", "B"].includes(p.gruppe) ? p.gruppe : d.gruppe,
       steps: typeof p.steps === "string" && /^[.xX]{64}$/.test(p.steps) ? p.steps : d.steps,
-      toene: typeof p.toene === "string" && p.toene.length === MAX_STEPS ? p.toene : ""
+      toene: typeof p.toene === "string" && p.toene.length === MAX_STEPS ? p.toene : "",
+      akkord: typeof p.akkord === "string" && AKKORD_MUSTER.test(p.akkord) ? p.akkord : ""
     };
   }
   function normPattern(p) {
@@ -548,14 +801,41 @@
     for (let k = 0; k < buf.numberOfChannels; k++) { const d = buf.getChannelData(k); for (let i = 0; i < d.length; i++) d[i] *= f; }
     return buf;
   }
+  const inArbeit = new Map(); // Sample-Id -> Promise, während ein Sound gebaut wird
+  function soundBauen(s) {
+    if (puffer.has(s.id)) return Promise.resolve();
+    if (!inArbeit.has(s.id)) {
+      let p;
+      try {
+        const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+        const oc = new Off(1, Math.ceil(44100 * s.dauer), 44100);
+        s.bau(oc, oc.destination);
+        p = rendern(oc).then((b) => { puffer.set(s.id, normalisieren(b)); });
+      } catch (e) { p = Promise.reject(e); }
+      inArbeit.set(s.id, p.finally(() => inArbeit.delete(s.id)));
+    }
+    return inArbeit.get(s.id);
+  }
   async function soundsBauen() {
     const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     if (!Off) throw new Error("Dein Browser kann keine Sounds erzeugen.");
-    await Promise.all(EINGEBAUT.map(async (s) => {
-      const oc = new Off(1, Math.ceil(44100 * s.dauer), 44100);
-      s.bau(oc, oc.destination);
-      puffer.set(s.id, normalisieren(await rendern(oc)));
-    }));
+    // Grund-Sounds und alles, was in einem Pattern benutzt wird, sofort …
+    const genutzt = new Set();
+    daten.pattern.forEach((p) => p.parts.forEach((pt) => genutzt.add(pt.sample)));
+    await Promise.all(EINGEBAUT.filter((s) => !s.paket).map(soundBauen));
+    await Promise.all(EINGEBAUT.filter((s) => s.paket && genutzt.has(s.id)).map((s) => soundBauen(s).catch(() => {})));
+    // eigene Akkorde, die in einem Pattern eingestellt sind
+    const akkordIds = new Set();
+    daten.pattern.forEach((p) => p.parts.forEach((pt) => { const id = pufferId(pt); if (id !== pt.sample) akkordIds.add(id); }));
+    await Promise.all([...akkordIds].map((id) => akkordPufferBauen(id).catch(() => {})));
+    // … den Rest der Sound-Pakete nach und nach im Hintergrund
+    const rest = EINGEBAUT.filter((s) => s.paket && !puffer.has(s.id));
+    (async () => {
+      for (let i = 0; i < rest.length; i += 6) {
+        await Promise.all(rest.slice(i, i + 6).map((s) => soundBauen(s).catch(() => {})));
+        await new Promise((r) => setTimeout(r, 30));
+      }
+    })();
   }
   // Wo hört man im Sample wirklich noch etwas? (danach nur Stille) – wird pro Puffer gemerkt
   const hoerbarCache = new WeakMap();
@@ -840,14 +1120,26 @@
     const key = `${id}|${rueckwaerts ? "r" : "v"}|${faktor}`;
     if (!dehnCache.has(key)) {
       if (dehnCache.size > 40) dehnCache.delete(dehnCache.keys().next().value);
-      dehnCache.set(key, dehnen(quelle, faktor, sampleInfo(id)?.art === "ton"));
+      dehnCache.set(key, dehnen(quelle, faktor, sampleInfo(id.split("@")[0])?.art === "ton"));
     }
     return dehnCache.get(key);
   }
+  // Während der Beat läuft: nur fertig gedehnte Puffer nehmen, sonst im Hintergrund rechnen
+  // (sonst kommt der Taktgeber aus dem Tritt). Bis dahin spielt das Sample ungedehnt.
+  const dehnInArbeit = new Set();
+  function gedehntWennFertig(id, rueckwaerts, faktor) {
+    const key = `${id}|${rueckwaerts ? "r" : "v"}|${faktor}`;
+    if (dehnCache.has(key)) return dehnCache.get(key);
+    if (!dehnInArbeit.has(key)) {
+      dehnInArbeit.add(key);
+      setTimeout(() => { try { gedehnterPuffer(id, rueckwaerts, faktor); } finally { dehnInArbeit.delete(key); } }, 0);
+    }
+    return null;
+  }
   // vorab berechnen, damit es beim Abspielen nicht hakt
-  function dehnenVorbereiten() {
+  function dehnenVorbereiten(muster) {
     if (!ctx || !soundsFertig) return;
-    aktPattern().parts.forEach((p) => { if (p.decay > 1.005) gedehnterPuffer(p.sample, p.reverse, dehnFaktor(p.decay)); });
+    (muster || aktPattern()).parts.forEach((p) => { if (p.decay > 1.005) gedehnterPuffer(pufferId(p), p.reverse, dehnFaktor(p.decay)); });
   }
 
   // Übersteuern: über 100 % wird das Signal weich abgeschnitten (klingt verzerrt und druckvoll)
@@ -905,8 +1197,38 @@
     }
     return b;
   }
-  // langsamer Schwinger (LFO), der einen Regler (AudioParam) hin und her bewegt
-  function schwinger(b, rate, tiefe, ziel, typ = "sine") {
+  // Wann beginnt der Takt? (Anfang der laufenden Schleife). Beim WAV-Export fest vorgegeben.
+  function taktAnker(b) {
+    if (b.ankerVon) return taktAnker(b.ankerVon); // Pad-Effekt: Takt vom Haupt-Signalweg
+    if (b.ankerFest !== undefined) return b.ankerFest;
+    if (b === bus && lauf.spielt) return lauf.naechste - lauf.i * (60 / aktPattern().bpm / 4);
+    return b.c.currentTime;
+  }
+  // nächster Zeitpunkt (ab jetzt), der genau im Raster der Periode liegt; versatz = Anteil der Periode
+  function naechsterTakt(b, periode, versatz = 0) {
+    const jetzt = b.c.currentTime;
+    let t = taktAnker(b) + versatz * periode;
+    if (t < jetzt) t += Math.ceil((jetzt - t) / periode - 1e-9) * periode;
+    return t;
+  }
+  // Hüllkurve, die sich jede Periode wiederholt und genau auf dem Schlag beginnt (z. B. Pumpen)
+  function huelleImTakt(b, periode, form, ziel) {
+    const c = b.c;
+    const n = Math.max(32, Math.round(periode * c.sampleRate));
+    const buf = c.createBuffer(1, n, c.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = form(i / n);
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    src.connect(ziel);
+    src.start(naechsterTakt(b, periode));
+    b.fxKnoten.push(src);
+    return src;
+  }
+  // langsamer Schwinger (LFO), der einen Regler (AudioParam) hin und her bewegt.
+  // imTakt: Zahl = startet genau im Takt-Raster (mit diesem Versatz), sonst sofort
+  function schwinger(b, rate, tiefe, ziel, typ = "sine", imTakt) {
     const c = b.c;
     const o = c.createOscillator();
     o.type = typ;
@@ -915,7 +1237,7 @@
     g.gain.value = tiefe;
     o.connect(g);
     g.connect(ziel);
-    o.start(0);
+    o.start(typeof imTakt === "number" ? naechsterTakt(b, 1 / rate, imTakt) : 0);
     b.fxKnoten.push(o, g);
     return o;
   }
@@ -1015,13 +1337,13 @@
     } else if (fx.art === "tremolo") {
       // Lautstärke pulsiert im Takt
       const g = neu(c.createGain()); g.gain.value = 1 - m * 0.5;
-      schwinger(b, 1 / schlag, m * 0.5, g.gain, "square");
+      schwinger(b, 1 / schlag, m * 0.5, g.gain, "square", 0);
       ein.connect(g); g.connect(aus);
     } else if (fx.art === "autowah") {
       // Bandpass, der im Takt auf und zu geht („wah-wah“)
       const f = neu(c.createBiquadFilter()); f.type = "bandpass"; f.frequency.value = 1200; f.Q.value = 3 + m * 9;
       const nach = neu(c.createGain()); nach.gain.value = 1.6;
-      schwinger(b, 1 / schlag, 1000, f.frequency);
+      schwinger(b, 1 / schlag, 1000, f.frequency, "sine", 0);
       ein.connect(f); f.connect(nach); nach.connect(aus);
     } else if (fx.art === "ringmod") {
       // Ringmodulator: Klang wird mit einem Ton multipliziert, klingt metallisch/robotisch
@@ -1032,6 +1354,22 @@
       const conv = neu(c.createConvolver());
       conv.buffer = raumImpuls(c, 0.3 + m * 0.6, 2.5, 10);
       ein.connect(conv); conv.connect(aus);
+    } else if (PAKET_FX_MAP.has(fx.art)) {
+      const W = {
+        c, ein, aus, m, schlag, bpm, neu,
+        gain: (v) => { const g = neu(c.createGain()); g.gain.value = v; return g; },
+        delay: (t) => { const d = neu(c.createDelay(2)); d.delayTime.value = Math.max(0.0005, Math.min(1.9, t)); return d; },
+        filter: (typ, fr, q, g = 0) => { const x = neu(c.createBiquadFilter()); x.type = typ; x.frequency.value = fr; x.Q.value = q; x.gain.value = g; return x; },
+        shaper: (fn) => { const w = neu(c.createWaveShaper()), k = new Float32Array(2048); for (let i = 0; i < 2048; i++) k[i] = fn(i / 1023.5 - 1); w.curve = k; return w; },
+        conv: (buf) => { const x = neu(c.createConvolver()); x.buffer = buf; return x; },
+        pan: (v) => { const p = neu(c.createStereoPanner()); p.pan.value = v; return p; },
+        impuls: (sek, form, refl) => raumImpuls(c, sek, form, refl),
+        lfo: (rate, tiefe, ziel, typ) => schwinger(b, rate, tiefe, ziel, typ),
+        lfoTakt: (rate, tiefe, ziel, typ, versatz = 0) => schwinger(b, rate, tiefe, ziel, typ, versatz),
+        huelleTakt: (periode, form, ziel) => huelleImTakt(b, periode, form, ziel),
+        kette: (...glieder) => { glieder.reduce((v, n) => { v.connect(n); return n; }, ein).connect(aus); }
+      };
+      PAKET_FX_MAP.get(fx.art).bau(W);
     } else if (fx.art === "kathedrale") {
       const vor = neu(c.createDelay(0.2)); vor.delayTime.value = 0.05;
       const conv = neu(c.createConvolver());
@@ -1053,6 +1391,12 @@
 
   const cutoffHz = (v) => 60 * Math.pow(300, v); // 60 Hz … 18 kHz
 
+  // alle eingeschalteten Filter-Plätze eines Parts (als eigene kleine Objekte für filterKette)
+  function filterPlaetze(part) {
+    return [["filter", "cutoff", "reso"], ["filter2", "cutoff2", "reso2"], ["filter3", "cutoff3", "reso3"]]
+      .filter(([f]) => part[f] && part[f] !== "aus")
+      .map(([f, cu, re]) => ({ filter: part[f], cutoff: part[cu], reso: part[re] }));
+  }
   // Filter eines Parts: hängt die Filter hinter "quelle" und gibt das letzte Glied zurück
   function filterKette(c, part, quelle, zeit, len) {
     const fq = cutoffHz(part.cutoff);
@@ -1114,15 +1458,91 @@
         });
         return summe;
       }
-      default: return quelle;
+      default: {
+        const pf = PAKET_FILTER_MAP.get(part.filter);
+        if (!pf) return quelle;
+        const bpm = aktPattern().bpm;
+        const F = {
+          c, part, quelle, zeit, len, fq, bpm, kette, ende: zeit + Math.max(0.05, len * 0.85),
+          bq: biquad, aus: ausgleich,
+          lfo: (rate, tiefe, ziel, typ) => {
+            const o = c.createOscillator(), g = c.createGain();
+            o.type = typ; o.frequency.value = rate; g.gain.value = tiefe;
+            o.connect(g); g.connect(ziel); o.start(zeit); o.stop(zeit + len + 0.1);
+          },
+          // Vokal-Filter: drei Resonanzen; mit "nach" wandert der Vokal während des Sounds
+          formant: (von, nach) => {
+            const faktor = Math.pow(2, (part.cutoff - 0.5) * 2), vq = 4 + part.reso * 8, summe = c.createGain();
+            summe.gain.value = 1.3 * Math.sqrt(vq);
+            formanten[von].forEach((fr, k) => {
+              const bp = biquad("bandpass", fr * faktor, vq), g = c.createGain();
+              g.gain.value = [1, 0.5, 0.25][k];
+              if (nach) { bp.frequency.setValueAtTime(fr * faktor, zeit); bp.frequency.exponentialRampToValueAtTime(formanten[nach][k] * faktor, zeit + Math.max(0.05, len * 0.7)); }
+              quelle.connect(bp); bp.connect(g); g.connect(summe);
+            });
+            return summe;
+          }
+        };
+        return pf.bau(F);
+      }
     }
+  }
+
+  // Pad-Effekte: pro Pad eine feste Kette (Effekt 1 -> 2 -> 3), damit Echo und Hall ausklingen können.
+  // Jeder Platz mischt Original und Effekt. Bei Echo/Hall bleibt das Original immer voll da.
+  const padFxAktiv = (part) => part.padFx && part.padFx.some((x) => x.art !== "aus");
+  function padKetteAbbauen(k) {
+    if (!k) return;
+    k.knoten.forEach((n) => { try { if (n.stop) n.stop(); } catch (e) { /* lief nicht */ } try { n.disconnect(); } catch (e) { /* schon weg */ } });
+  }
+  function padKette(b, part, bpm) {
+    if (!b.padKetten) b.padKetten = new Map();
+    const sig = JSON.stringify(part.padFx) + "|" + bpm;
+    let k = b.padKetten.get(part);
+    if (k && k.sig === sig) return k;
+    if (k) { const alt = k; setTimeout(() => padKetteAbbauen(alt), 6000); } // alte Kette (Echo/Hall) ausklingen lassen
+    const c = b.c;
+    const ein = c.createGain(), trocken = c.createGain(), send = c.createGain();
+    k = { sig, ein, trocken, send, knoten: [ein, trocken, send] };
+    let vorher = ein;
+    part.padFx.forEach((fx) => {
+      if (fx.art === "aus") return;
+      const platz = { c, fxIn: c.createGain(), fxOut: c.createGain(), fxKnoten: [], ankerVon: b };
+      const aus = c.createGain(), dry = c.createGain(), nass = c.createGain();
+      fxBauen(platz, { art: fx.art, menge: fx.menge, zeit: fx.zeit }, bpm);
+      dry.gain.value = ERSETZT_ORIGINAL.has(fx.art) ? 1 - fx.mix : 1;
+      nass.gain.value = ERSETZT_ORIGINAL.has(fx.art) ? fx.mix : fx.mix * 1.2;
+      vorher.connect(dry); dry.connect(aus);
+      vorher.connect(platz.fxIn); platz.fxOut.connect(nass); nass.connect(aus);
+      k.knoten.push(platz.fxIn, platz.fxOut, aus, dry, nass, ...platz.fxKnoten);
+      vorher = aus;
+    });
+    vorher.connect(trocken); trocken.connect(b.trocken);
+    vorher.connect(send); send.connect(b.fxIn);
+    b.padKetten.set(part, k);
+    if (b.padKetten.size > 40) {
+      const [altPart, alt] = b.padKetten.entries().next().value;
+      if (altPart !== part) { padKetteAbbauen(alt); b.padKetten.delete(altPart); }
+    }
+    return k;
   }
 
   // Spielt einen Part. velocity 0..1, ton = Halbtöne zusätzlich zur Tonhöhe des Parts.
   function stimme(b, part, zeit, velocity, ton) {
     const gedehnt = part.decay > 1.005;
-    const buf = gedehnt ? gedehnterPuffer(part.sample, part.reverse, dehnFaktor(part.decay)) : holePuffer(part.sample, part.reverse);
-    if (!buf) return;
+    const pid = pufferId(part);
+    // im laufenden Beat nicht auf das Dehnen warten (WAV-Export und einzelnes Antippen rechnen sofort)
+    const imTakt = b === bus && lauf.spielt;
+    const buf = !gedehnt ? holePuffer(pid, part.reverse)
+      : imTakt ? (gedehntWennFertig(pid, part.reverse, dehnFaktor(part.decay)) || holePuffer(pid, part.reverse))
+      : gedehnterPuffer(pid, part.reverse, dehnFaktor(part.decay));
+    if (!buf) {
+      // Paket-Sound oder eigener Akkord noch nicht gebaut: jetzt bauen, ab dem nächsten Schlag ist er da
+      const s = EINGEBAUT.find((x) => x.id === part.sample);
+      if (pid !== part.sample) akkordPufferBauen(pid).catch(() => {});
+      else if (s && s.paket) soundBauen(s).catch(() => {});
+      return;
+    }
     const c = b.c;
     const src = c.createBufferSource();
     src.buffer = buf;
@@ -1135,7 +1555,8 @@
     const rest = (buf.duration - offset) / rate;
     // gedehnt: das ganze (längere) Sample spielen
     const len = gedehnt || part.decay >= 0.99 ? rest : Math.min(rest, 0.04 + part.decay * part.decay * 3);
-    if (part.filter !== "aus") letzter = filterKette(c, part, letzter, zeit, len);
+    // bis zu 3 Filter hintereinander
+    filterPlaetze(part).forEach((fp) => { letzter = filterKette(c, fp, letzter, zeit, len); });
     amp.gain.setValueAtTime(laut, zeit);
     if (len < rest) {
       amp.gain.setValueAtTime(laut, zeit + len * 0.3);
@@ -1157,7 +1578,14 @@
       amp.connect(pan);
       ausgang = pan;
     }
-    if (part.send > 0.5 && ERSETZT_ORIGINAL.has(b.fxArt)) {
+    if (padFxAktiv(part)) {
+      // durch die Pad-Effekte; Effekt-Anteil (Master-Effekt) danach wie gewohnt
+      const k = padKette(b, part, b.bpm || aktPattern().bpm);
+      const t = c.currentTime;
+      k.trocken.gain.setValueAtTime(part.send > 0.5 && ERSETZT_ORIGINAL.has(b.fxArt) ? (1 - part.send) * 2 : 1, t);
+      k.send.gain.setValueAtTime(part.send, t);
+      ausgang.connect(k.ein);
+    } else if (part.send > 0.5 && ERSETZT_ORIGINAL.has(b.fxArt)) {
       const trocken = c.createGain();
       trocken.gain.value = (1 - part.send) * 2;
       ausgang.connect(trocken);
@@ -1165,7 +1593,7 @@
     } else {
       ausgang.connect(b.trocken);
     }
-    if (part.send > 0) {
+    if (part.send > 0 && !padFxAktiv(part)) {
       const s = c.createGain();
       s.gain.value = part.send;
       ausgang.connect(s);
@@ -1216,6 +1644,7 @@
     o.connect(g);
     o.start(zeit);
     o.stop(zeit + 0.06);
+    return o;
   }
 
   async function audioBereit() {
@@ -1254,6 +1683,7 @@
   const schrittSek = () => 60 / aktPattern().bpm / 4;
 
   function planen() {
+    if (!lauf.spielt) { clearInterval(lauf.timer); return; }
     while (lauf.naechste < ctx.currentTime + 0.12) {
       const p = aktPattern();
       const len = p.laenge * 16;
@@ -1290,18 +1720,26 @@
   }
   async function start(beginn) {
     if (!(await audioBereit())) return;
+    if (lauf.spielt) return; // zweimal Start gedrückt, während die Sounds noch geladen wurden
+    clearInterval(lauf.timer);
     weckeAudio();
     lauf.spielt = true;
     lauf.i = 0;
     lauf.anzeige = [];
     lauf.skip.clear();
     lauf.naechste = beginn || ctx.currentTime + 0.08;
+    lauf.spielt = true;
+    // Takt-Effekte (Pumpen, Gate, Tremolo …) genau auf Takt 1 ausrichten
+    fxBauen(bus, aktPattern().fx, aktPattern().bpm);
+    if (bus.padKetten) { bus.padKetten.forEach((k) => padKetteAbbauen(k)); bus.padKetten.clear(); }
     planen();
     lauf.timer = setInterval(planen, 25);
     lauf.raf = requestAnimationFrame(anzeigeSchleife);
     renderTransport();
   }
   function stopp() {
+    (lauf.einzaehlKlicks || []).forEach((o) => { try { o.stop(); } catch (e) { /* schon vorbei */ } });
+    lauf.einzaehlKlicks = [];
     clearInterval(lauf.timer);
     cancelAnimationFrame(lauf.raf);
     lauf.timer = 0;
@@ -1322,15 +1760,16 @@
   async function aufnahmeKnopf() {
     if (lauf.rec.phase !== "aus") { aufnahmeEnde("Aufnahme beendet. Die Schleife läuft weiter."); return; }
     if (!(await audioBereit())) return;
+    if (lauf.rec.phase !== "aus") return; // zweimal gedrückt, während die Sounds geladen wurden
     weckeAudio();
     const p = aktPattern();
     const S = schrittSek();
     const len = p.laenge * 16;
     lauf.rec.ersetzt = new Set();
-    lauf.warte = null;
+    if (lauf.warte !== null) { lauf.warte = null; renderPatterns(); }
     if (!lauf.spielt) {
       const t0 = ctx.currentTime + 0.15;
-      for (let n = 0; n < 4; n++) klick(t0 + n * 4 * S, n === 0);
+      lauf.einzaehlKlicks = [0, 1, 2, 3].map((n) => klick(t0 + n * 4 * S, n === 0));
       lauf.rec.phase = "einzaehlen";
       lauf.rec.start = t0 + 16 * S;
       lauf.rec.ende = lauf.rec.start + (daten.durchlaeufe ? daten.durchlaeufe * len * S : Infinity);
@@ -1392,7 +1831,10 @@
     const S = 60 / p.bpm / 4;
     const len = p.laenge * 16;
     const gehoert = ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0);
-    const abstand = Math.round((gehoert - lauf.naechste) / S);
+    // nächsten Step suchen – mit Swing liegen die ungeraden Steps etwas später
+    const grob = Math.round((gehoert - lauf.naechste) / S);
+    const stepZeit = (a) => lauf.naechste + a * S + ((((lauf.i + a) % 2) + 2) % 2 === 1 ? S * p.swing : 0);
+    const abstand = [grob - 1, grob, grob + 1].reduce((best, a) => (Math.abs(gehoert - stepZeit(a)) < Math.abs(gehoert - stepZeit(best)) ? a : best), grob);
     const i = (((lauf.i + abstand) % len) + len) % len;
     const part = p.parts[k];
     if (daten.aufnahmeModus === "ersetzen" && !lauf.rec.ersetzt.has(k)) {
@@ -1593,6 +2035,7 @@
     try {
       const oc = new Off(2, Math.ceil(44100 * dauer), 44100);
       const b = baueBus(oc);
+      b.ankerFest = 0.05; // erster Step – Takt-Effekte (Pumpen, Gate …) richten sich danach
       fxBauen(b, p.fx, p.bpm);
       for (let n = 0; n < schritte; n++) spieleSchritt(b, p, n % (p.laenge * 16), 0.05 + n * S, null);
       const blob = alsWav(await rendern(oc));
@@ -1624,6 +2067,7 @@
       padding: 8px 10px; border: 2px solid #000; box-shadow: inset 0 0 14px rgba(255,160,40,.15); font-size: .9rem; line-height: 1.4;
       white-space: pre-wrap; min-height: 4.4em; overflow: hidden; text-shadow: 0 0 6px rgba(255,170,50,.5); margin: 0; }
     #sampler-screen .pw-reihe { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
+    #sampler-screen #pw-akkord-zeile select { flex: 1 1 8em; width: auto; }
     #sampler-screen .pw-etikett { font-size: .68rem; letter-spacing: .12em; color: #8d96a1; text-transform: uppercase; margin-right: 2px; }
     #sampler-screen .pw-knopf { background: linear-gradient(#4a4f58, #353940); color: #e9edf2; border: 1px solid #111; border-radius: 8px;
       padding: 6px 10px; font: inherit; font-size: .82rem; font-weight: 700; cursor: pointer; min-height: 36px; min-width: 36px;
@@ -1666,6 +2110,7 @@
     @media (max-width: 440px) { #sampler-screen .pw-regler { grid-template-columns: 1fr; } }
     #sampler-screen .pw-regler label { display: flex; flex-direction: column; gap: 2px; font-size: .76rem; color: #b9c2cc; }
     #sampler-screen .pw-regler label > span { display: flex; justify-content: space-between; gap: 8px; }
+    #sampler-screen .pw-regler .pw-ganz { grid-column: 1 / -1; margin: 2px 0 0; }
     #sampler-screen .pw-wert { color: #ffb340; font-family: "Courier New", monospace; }
     #sampler-screen input[type="range"] { width: 100%; accent-color: #2ee6c5; background: transparent; border: 0; padding: 0; min-height: 28px; box-shadow: none; }
     #sampler-screen .pw-hinweis { font-size: .78rem; color: #9aa3ad; margin: 6px 0 0; line-height: 1.4; }
@@ -1748,6 +2193,9 @@
             <summary id="pw-part-titel">Part</summary>
             <div class="pw-regler">
               <label><span>Sample</span><select id="pw-sample" class="pw-feld"></select></label>
+              <div id="pw-akkord-zeile" class="pw-reihe pw-ganz" hidden><span class="pw-etikett">Akkord</span>
+                <select id="pw-akkord-ton" class="pw-feld" aria-label="Grundton des Akkords"></select>
+                <select id="pw-akkord-art" class="pw-feld" aria-label="Art des Akkords"></select></div>
               <label><span>Stopp-Gruppe</span><select id="pw-gruppe" class="pw-feld">
                 <option value="">keine</option><option value="A">A</option><option value="B">B</option></select></label>
               <label><span>Lautstärke <b class="pw-wert" data-wert="level"></b></span><input type="range" data-param="level" min="0" max="2" step="0.01"></label>
@@ -1756,7 +2204,9 @@
               <label><span>Startpunkt <b class="pw-wert" data-wert="start"></b></span><input type="range" data-param="start" min="0" max="0.95" step="0.01"></label>
               <label><span>Länge <b class="pw-wert" data-wert="decay"></b></span><input type="range" data-param="decay" min="0" max="2" step="0.01"></label>
               <label><span>Effekt-Anteil <b class="pw-wert" data-wert="send"></b></span><input type="range" data-param="send" min="0" max="1" step="0.01"></label>
-              <label><span>Filter</span><select id="pw-filter" class="pw-feld">
+              <div class="pw-reihe pw-ganz"><span class="pw-etikett">Filter-Platz</span>
+                <button type="button" class="pw-knopf pw-fplatz" data-platz="0">1</button><button type="button" class="pw-knopf pw-fplatz" data-platz="1">2</button><button type="button" class="pw-knopf pw-fplatz" data-platz="2">3</button></div>
+              <label><span id="pw-filter-titel">Filter</span><select id="pw-filter" class="pw-feld">
                 <option value="aus">aus</option>
                 <optgroup label="Klassisch"><option value="lpf">Tiefpass (dumpf)</option><option value="hpf">Hochpass (dünn)</option><option value="bpf">Bandpass</option>
                   <option value="lpf24">Tiefpass steil</option><option value="hpf24">Hochpass steil</option><option value="notch">Kerbe (Loch in der Mitte)</option></optgroup>
@@ -1773,6 +2223,24 @@
               <button id="pw-part-leeren" type="button" class="pw-knopf">Steps leeren</button>
               <button id="pw-pad-loeschen" type="button" class="pw-knopf">Pad löschen</button>
             </div>
+            <p class="pw-hinweis">Bis zu 3 Filter gleichzeitig: Platz 1, 2 oder 3 wählen und dort einen Filter einstellen. Sie laufen hintereinander (1 → 2 → 3). Ein ● zeigt, welche Plätze an sind.</p>
+          </details>
+          <details class="pw-panel" open>
+            <summary id="pw-padfx-titel">Pad-Effekte</summary>
+            <div class="pw-reihe"><span class="pw-etikett">Effekt-Platz</span>
+              <button type="button" class="pw-knopf pw-xplatz" data-platz="0">1</button><button type="button" class="pw-knopf pw-xplatz" data-platz="1">2</button><button type="button" class="pw-knopf pw-xplatz" data-platz="2">3</button></div>
+            <div class="pw-regler">
+              <label><span id="pw-padfx-titel2">Effekt</span><select id="pw-padfx" class="pw-feld"></select></label>
+              <label><span>Takt (Echo, Tremolo, Wah)</span><select id="pw-padfx-zeit" class="pw-feld"></select></label>
+              <label><span>Stärke <b class="pw-wert" id="pw-padfx-menge-wert"></b></span><input id="pw-padfx-menge" type="range" min="0" max="1" step="0.01"></label>
+              <label><span>Mischung <b class="pw-wert" id="pw-padfx-mix-wert"></b></span><input id="pw-padfx-mix" type="range" min="0" max="1" step="0.01"></label>
+            </div>
+            <div class="pw-reihe">
+              <button id="pw-padfx-anhoeren" type="button" class="pw-knopf">▶ Anhören</button>
+              <button id="pw-padfx-leeren" type="button" class="pw-knopf">Platz aus</button>
+              <button id="pw-padfx-alle" type="button" class="pw-knopf">Alle Pad-Effekte aus</button>
+            </div>
+            <p class="pw-hinweis">Bis zu 3 Effekte nur für dieses Pad, gleichzeitig und hintereinander (1 → 2 → 3). „Mischung“ = wie viel Effekt dazukommt. Der Effekt unter „Effekt &amp; Master“ gilt zusätzlich für alle Pads mit Effekt-Anteil.</p>
           </details>
           <details class="pw-panel">
             <summary>Effekt &amp; Master</summary>
@@ -1878,7 +2346,7 @@
     const part = p.parts[gewaehlt];
     const warte = lauf.warte !== null ? ` → P${zwei(lauf.warte + 1)}` : "";
     const zeile1 = `P${zwei(daten.aktiv + 1)} ${p.name.padEnd(12)} ${lauf.spielt ? "▶" : "■"} ${p.bpm} BPM${lauf.rec.phase !== "aus" ? "  ●REC" : ""}${warte}`;
-    const zeile2 = `PAD ${zwei(gewaehlt + 1)} ${sampleName(part.sample).toUpperCase()}${modus === "tasten" ? `  TON ${notenName(letzterTon)}` : ""}${part.mute ? "  STUMM" : ""}${soloPart === gewaehlt ? "  SOLO" : ""}`;
+    const zeile2 = `PAD ${zwei(gewaehlt + 1)} ${partName(part).toUpperCase()}${modus === "tasten" ? `  TON ${notenName(letzterTon)}` : ""}${part.mute ? "  STUMM" : ""}${soloPart === gewaehlt ? "  SOLO" : ""}`;
     const zeile3 = (lauf.rec.phase !== "aus" && lauf.rec.text) || meldungText || `TAKT ${bearbeiteTakt + 1}/${p.laenge}  SWING ${Math.round(50 + p.swing * 50)}%`;
     $("pw-lcd").textContent = `${zeile1}\n${zeile2}\n${zeile3}`;
   }
@@ -1944,9 +2412,11 @@
   }
 
   function wahlPattern(i) {
+    fragenAbbrechen();
     if (i === daten.aktiv) { lauf.warte = null; renderPatterns(); renderLcd(); return; }
     if (lauf.spielt) {
       lauf.warte = i; // wechselt am Ende der Schleife
+      setTimeout(() => dehnenVorbereiten(daten.pattern[i]), 0);
     } else {
       daten.aktiv = i;
       if (bus) fxBauen(bus, aktPattern().fx, aktPattern().bpm);
@@ -1979,8 +2449,8 @@
       b.classList.toggle("pw-stumm", modus !== "tasten" && (part.mute || (soloPart !== null && soloPart !== k)));
       b.classList.toggle("pw-steps", modus !== "tasten" && /[xX]/.test(part.steps.slice(0, p.laenge * 16)));
       b.querySelector(".pw-nr").textContent = k + 1;
-      b.querySelector(".pw-name").textContent = modus === "tasten" ? notenName(k + 12 * oktave) : sampleName(part.sample);
-      b.setAttribute("aria-label", modus === "tasten" ? `Ton ${notenName(k + 12 * oktave)}` : `Pad ${k + 1}: ${sampleName(part.sample)}${part.mute ? " (stumm)" : ""}`);
+      b.querySelector(".pw-name").textContent = modus === "tasten" ? notenName(k + 12 * oktave) : partName(part);
+      b.setAttribute("aria-label", modus === "tasten" ? `Ton ${notenName(k + 12 * oktave)}` : `Pad ${k + 1}: ${partName(part)}${part.mute ? " (stumm)" : ""}`);
     });
     document.querySelectorAll("#sampler-screen .pw-modus").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.modus === modus)));
     $("pw-oktave").hidden = modus !== "tasten";
@@ -2025,7 +2495,7 @@
       b.setAttribute("aria-label", `Step ${s + 1}: ${z === "x" ? "an" : z === "X" ? "Akzent" : "aus"}${t ? ", Ton " + notenName(t) : ""}`);
       b.setAttribute("aria-pressed", String(z !== "."));
     });
-    $("pw-steps-titel").textContent = `Steps · Pad ${gewaehlt + 1} · ${sampleName(part.sample)}`;
+    $("pw-steps-titel").textContent = `Steps · Pad ${gewaehlt + 1} · ${partName(part)}`;
     const takte = $("pw-takte");
     takte.replaceChildren();
     if (p.laenge > 1) {
@@ -2058,9 +2528,28 @@
     }
   }
 
+  function renderAkkord(part) {
+    const s = EINGEBAUT.find((x) => x.id === part.sample);
+    const zeile = $("pw-akkord-zeile");
+    zeile.hidden = !istAkkordSound(part.sample);
+    if (zeile.hidden) return;
+    const tonWahl = $("pw-akkord-ton");
+    const artWahl = $("pw-akkord-art");
+    if (!tonWahl.options.length) {
+      tonWahl.append(new Option("", ""));
+      NOTEN.forEach((n, i) => tonWahl.append(new Option(n, String(i))));
+      AKKORD_ARTEN.forEach(([k, titel]) => artWahl.append(new Option(titel, k)));
+    }
+    tonWahl.options[0].textContent = "Original (" + originalAkkord(s) + ")";
+    const eigen = AKKORD_MUSTER.test(part.akkord);
+    tonWahl.value = eigen ? part.akkord.split("/")[0] : "";
+    artWahl.value = eigen ? part.akkord.split("/")[1] : originalTeile(s).art; // zeigt, was das Original ist
+    artWahl.disabled = false;
+  }
+
   function renderPart() {
     const part = aktPattern().parts[gewaehlt];
-    $("pw-part-titel").textContent = `Part ${gewaehlt + 1}: ${sampleName(part.sample)}`;
+    $("pw-part-titel").textContent = `Part ${gewaehlt + 1}: ${partName(part)}`;
     const auswahl = $("pw-sample");
     auswahl.replaceChildren();
     const gruppe = (titel, liste) => {
@@ -2070,8 +2559,10 @@
       liste.forEach((s) => { const o = document.createElement("option"); o.value = s.id; o.textContent = s.name; g.appendChild(o); });
       auswahl.appendChild(g);
     };
-    [["drum", "Drums"], ["becken", "Becken & Hi-Hats"], ["perc", "Percussion"], ["ton", "Töne & Bass"], ["fx", "Effekte"]]
-      .forEach(([art, titel]) => gruppe(titel, EINGEBAUT.filter((s) => s.art === art)));
+    const ARTEN = [["drum", "Drums"], ["becken", "Becken & Hi-Hats"], ["perc", "Percussion"], ["ton", "Töne & Bass"], ["fx", "Effekte"]];
+    ARTEN.forEach(([art, titel]) => gruppe(titel, EINGEBAUT.filter((s) => s.art === art && !s.paket)));
+    [["hiphop", "Hip-Hop"], ["techno", "Hard Techno"]].forEach(([paket, name]) =>
+      ARTEN.forEach(([art, titel]) => gruppe(name + " · " + titel, EINGEBAUT.filter((s) => s.paket === paket && s.art === art))));
     gruppe("Eigene", eigene);
     const leer = document.createElement("option");
     leer.value = "";
@@ -2079,13 +2570,47 @@
     auswahl.prepend(leer);
     if (part.sample !== "" && !sampleInfo(part.sample)) { const o = document.createElement("option"); o.value = part.sample; o.textContent = "(fehlt)"; auswahl.appendChild(o); }
     auswahl.value = part.sample;
+    renderAkkord(part);
     $("pw-gruppe").value = part.gruppe;
-    $("pw-filter").value = part.filter;
+    // Filter-Platz: dieselben Regler bearbeiten Filter 1, 2 oder 3
+    const nr = filterPlatz === 0 ? "" : String(filterPlatz + 1);
+    seite.querySelector('input[data-param^="cutoff"]').dataset.param = "cutoff" + nr;
+    seite.querySelector('input[data-param^="reso"]').dataset.param = "reso" + nr;
+    seite.querySelector('[data-wert^="cutoff"]').dataset.wert = "cutoff" + nr;
+    seite.querySelector('[data-wert^="reso"]').dataset.wert = "reso" + nr;
+    $("pw-filter").value = part["filter" + nr];
+    $("pw-filter-titel").textContent = "Filter " + (filterPlatz + 1);
+    seite.querySelectorAll(".pw-fplatz").forEach((b) => {
+      const k = Number(b.dataset.platz), an = part["filter" + (k === 0 ? "" : k + 1)] !== "aus";
+      b.textContent = (k + 1) + (an ? " ●" : "");
+      b.setAttribute("aria-pressed", String(k === filterPlatz));
+    });
     seite.querySelectorAll("input[data-param]").forEach((r) => { r.value = part[r.dataset.param]; });
+    renderPadFx();
     renderWerte();
     $("pw-rueckwaerts").setAttribute("aria-pressed", String(part.reverse));
     $("pw-solo").setAttribute("aria-pressed", String(soloPart === gewaehlt));
     $("pw-eigen-loeschen").disabled = !eigene.some((s) => s.id === part.sample);
+  }
+  let filterPlatz = 0, fxPlatz = 0;
+  const fxKurzname = (art) => { const o = [...$("pw-fx").options].find((x) => x.value === art); return o ? o.textContent.replace(/\s*\(.*\)$/, "") : art; };
+  function renderPadFx() {
+    const part = aktPattern().parts[gewaehlt];
+    const fx = part.padFx[fxPlatz];
+    $("pw-padfx-titel").textContent = `Pad-Effekte: Part ${gewaehlt + 1}` + (padFxAktiv(part) ? " (" + part.padFx.filter((x) => x.art !== "aus").length + " an)" : "");
+    $("pw-padfx-titel2").textContent = "Effekt " + (fxPlatz + 1);
+    $("pw-padfx").value = fx.art;
+    $("pw-padfx-zeit").value = fx.zeit;
+    $("pw-padfx-zeit").disabled = !taktFx(fx.art);
+    $("pw-padfx-menge").value = fx.menge;
+    $("pw-padfx-mix").value = fx.mix;
+    $("pw-padfx-menge-wert").textContent = Math.round(fx.menge * 100) + "%";
+    $("pw-padfx-mix-wert").textContent = Math.round(fx.mix * 100) + "%" + (fx.mix >= 0.99 && ERSETZT_ORIGINAL.has(fx.art) ? " (nur Effekt)" : "");
+    seite.querySelectorAll(".pw-xplatz").forEach((b) => {
+      const k = Number(b.dataset.platz), x = part.padFx[k];
+      b.textContent = (k + 1) + (x.art !== "aus" ? ": " + fxKurzname(x.art) : "");
+      b.setAttribute("aria-pressed", String(k === fxPlatz));
+    });
   }
   function renderWerte() {
     const part = aktPattern().parts[gewaehlt];
@@ -2106,6 +2631,8 @@
       cutoff: (v) => { const h = cutoffHz(v); return h >= 1000 ? (h / 1000).toFixed(1) + " kHz" : Math.round(h) + " Hz"; },
       reso: (v) => Math.round(v * 100) + "%"
     };
+    f.cutoff2 = f.cutoff3 = f.cutoff;
+    f.reso2 = f.reso3 = f.reso;
     seite.querySelectorAll("[data-wert]").forEach((el) => { el.textContent = f[el.dataset.wert](part[el.dataset.wert]); });
   }
 
@@ -2113,7 +2640,7 @@
     const p = aktPattern();
     $("pw-fx").value = p.fx.art;
     $("pw-fx-zeit").value = p.fx.zeit;
-    $("pw-fx-zeit").disabled = !["delay", "pingpong", "bandecho", "tremolo", "autowah"].includes(p.fx.art);
+    $("pw-fx-zeit").disabled = !taktFx(p.fx.art);
     $("pw-fx-menge").value = p.fx.menge;
     $("pw-fx-menge-wert").textContent = Math.round(p.fx.menge * 100) + "%";
     $("pw-laut").value = daten.laut;
@@ -2150,6 +2677,15 @@
   // ---------------------------------------------------------------- Sicherheitsfrage ohne Browser-Dialog
   // Erstes Tippen: Knopf zeigt „Wirklich? Nochmal tippen“. Zweites Tippen (innerhalb 4 s): Aktion.
   // (confirm() wird in manchen Vorschau-Fenstern und Apps blockiert, dann passierte vorher gar nichts.)
+  // offene „Wirklich?“-Fragen zurücksetzen (sonst trifft das 2. Tippen ein anderes Pad/Pattern)
+  function fragenAbbrechen() {
+    seite.querySelectorAll('[data-fragt="1"]').forEach((knopf) => {
+      clearTimeout(knopf._frageTimer);
+      knopf.dataset.fragt = "";
+      knopf.textContent = knopf.dataset.text;
+      knopf.classList.remove("pw-frage");
+    });
+  }
   function sicherFragen(knopf, frage, aktion) {
     if (knopf.dataset.fragt === "1") {
       clearTimeout(knopf._frageTimer);
@@ -2208,6 +2744,7 @@
     padBlitz(k);
     if (aufnahmeAktiv()) aufnehmen(k, 0);
     if (k !== gewaehlt) {
+      fragenAbbrechen();
       gewaehlt = k;
       renderPads();
       renderSteps();
@@ -2273,7 +2810,7 @@
     if (part.decay <= 1.005 || !ctx || !soundsFertig) return;
     meldung("Sound wird gedehnt …");
     setTimeout(() => {
-      gedehnterPuffer(part.sample, part.reverse, dehnFaktor(part.decay));
+      gedehnterPuffer(pufferId(part), part.reverse, dehnFaktor(part.decay));
       meldung(`Gedehnt auf ${String(dehnFaktor(part.decay)).replace(".", ",")}× (Tonhöhe bleibt gleich).`);
       if (!lauf.spielt) { weckeAudio(); stimme(bus, part, ctx.currentTime + 0.02, 1, 0); }
     }, 20);
@@ -2288,10 +2825,69 @@
     part.sample = e.target.value;
     speichern();
     renderAlles();
-    if (ctx && soundsFertig) { weckeAudio(); stimme(bus, part, ctx.currentTime + 0.01, 1, 0); }
+    if (ctx && soundsFertig) {
+      const s = EINGEBAUT.find((x) => x.id === part.sample);
+      const anspielen = () => { weckeAudio(); stimme(bus, part, ctx.currentTime + 0.01, 1, 0); };
+      if (s && s.paket && !puffer.has(s.id)) soundBauen(s).then(anspielen, () => meldung("Dieser Sound ließ sich nicht bauen."));
+      else anspielen();
+    }
   });
+  function akkordGeaendert(e) {
+    const part = aktPattern().parts[gewaehlt];
+    const s = EINGEBAUT.find((x) => x.id === part.sample);
+    const orig = originalTeile(s);
+    let ton = $("pw-akkord-ton").value;
+    const art = $("pw-akkord-art").value;
+    // Art geändert, Grundton steht noch auf "Original": Grundton des Originals nehmen (Cmaj7 -> C)
+    if (ton === "" && e && e.target === $("pw-akkord-art")) ton = String(orig.ton);
+    // genau das Original gewählt: dann den echten Original-Sound nehmen
+    part.akkord = ton === "" || (Number(ton) === orig.ton && art === orig.art) ? "" : ton + "/" + art;
+    speichern();
+    renderAlles();
+    if (!ctx || !soundsFertig) return;
+    const anspielen = () => { weckeAudio(); stimme(bus, part, ctx.currentTime + 0.01, 1, 0); };
+    const pid = pufferId(part);
+    if (pid !== part.sample && !puffer.has(pid)) akkordPufferBauen(pid).then(() => { anspielen(); setTimeout(dehnenVorbereiten, 0); }, () => meldung("Dieser Akkord ließ sich nicht bauen."));
+    else { anspielen(); setTimeout(dehnenVorbereiten, 0); }
+    if (part.akkord) meldung("Akkord: " + akkordName(part.akkord));
+  }
+  $("pw-akkord-ton").addEventListener("change", akkordGeaendert);
+  $("pw-akkord-art").addEventListener("change", akkordGeaendert);
   $("pw-gruppe").addEventListener("change", (e) => { aktPattern().parts[gewaehlt].gruppe = e.target.value; speichern(); });
-  $("pw-filter").addEventListener("change", (e) => { aktPattern().parts[gewaehlt].filter = e.target.value; speichern(); });
+  $("pw-filter").addEventListener("change", (e) => {
+    aktPattern().parts[gewaehlt]["filter" + (filterPlatz === 0 ? "" : filterPlatz + 1)] = e.target.value;
+    speichern();
+    renderPart();
+  });
+  seite.querySelectorAll(".pw-fplatz").forEach((b) => b.addEventListener("click", () => { filterPlatz = Number(b.dataset.platz); renderPart(); }));
+  // Pad-Effekte
+  const optGruppe = (sel, titel, liste) => {
+    const g = document.createElement("optgroup");
+    g.label = titel;
+    liste.forEach((x) => { const o = document.createElement("option"); o.value = x.id; o.textContent = x.name; g.appendChild(o); });
+    sel.appendChild(g);
+  };
+  optGruppe($("pw-fx"), "Hip-Hop", PAKET_FX.filter((x) => x.gruppe === "hiphop"));
+  optGruppe($("pw-fx"), "Hard Techno", PAKET_FX.filter((x) => x.gruppe === "techno"));
+  optGruppe($("pw-filter"), "Hip-Hop", PAKET_FILTER.filter((x) => x.gruppe === "hiphop"));
+  optGruppe($("pw-filter"), "Hard Techno", PAKET_FILTER.filter((x) => x.gruppe === "techno"));
+  $("pw-padfx").innerHTML = $("pw-fx").innerHTML;
+  $("pw-padfx-zeit").innerHTML = $("pw-fx-zeit").innerHTML;
+  const padFxJetzt = () => aktPattern().parts[gewaehlt].padFx[fxPlatz];
+  const padFxAnspielen = async () => {
+    if (lauf.spielt || !(await audioBereit())) return;
+    weckeAudio();
+    stimme(bus, aktPattern().parts[gewaehlt], ctx.currentTime + 0.01, 1, 0);
+    padBlitz(gewaehlt);
+  };
+  seite.querySelectorAll(".pw-xplatz").forEach((b) => b.addEventListener("click", () => { fxPlatz = Number(b.dataset.platz); renderPadFx(); }));
+  $("pw-padfx").addEventListener("change", (e) => { padFxJetzt().art = e.target.value; speichern(); renderPadFx(); padFxAnspielen(); });
+  $("pw-padfx-zeit").addEventListener("change", (e) => { padFxJetzt().zeit = e.target.value; speichern(); });
+  $("pw-padfx-menge").addEventListener("input", (e) => { padFxJetzt().menge = Number(e.target.value); speichern(); renderPadFx(); });
+  $("pw-padfx-mix").addEventListener("input", (e) => { padFxJetzt().mix = Number(e.target.value); speichern(); renderPadFx(); });
+  $("pw-padfx-anhoeren").addEventListener("click", () => { if (lauf.spielt) return; padFxAnspielen(); });
+  $("pw-padfx-leeren").addEventListener("click", () => { aktPattern().parts[gewaehlt].padFx[fxPlatz] = neuerPadFx(); speichern(); renderPadFx(); });
+  $("pw-padfx-alle").addEventListener("click", () => { const part = aktPattern().parts[gewaehlt]; part.padFx = part.padFx.map(() => neuerPadFx()); speichern(); renderPadFx(); });
   $("pw-anhoeren").addEventListener("click", async () => {
     if (!(await audioBereit())) return;
     weckeAudio();
@@ -2357,6 +2953,7 @@
     if (!Number.isInteger(ziel)) return;
     sicherFragen($("pw-kopieren"), `Pattern ${ziel + 1} wird überschrieben. Dann nochmal tippen.`, () => kopieren(ziel));
   });
+  $("pw-kopie-ziel").addEventListener("change", fragenAbbrechen);
   function kopieren(ziel) {
     daten.pattern[ziel] = normPattern(JSON.parse(JSON.stringify(aktPattern())));
     speichern();
